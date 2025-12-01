@@ -1,0 +1,607 @@
+I'll help you create a Flutter app that connects to your ESP32! Based on your Arduino code, here's a comprehensive plan:
+
+## Flutter App Architecture
+
+### 1. Project Structure
+```
+lib/
+├── main.dart
+├── models/
+│   ├── device_model.dart
+│   └── log_model.dart
+├── services/
+│   ├── device_service.dart
+│   ├── database_service.dart
+│   └── network_scanner.dart
+├── pages/
+│   ├── home_page.dart
+│   ├── control_page.dart
+│   └── logs_page.dart
+├── widgets/
+│   ├── neumorphic_container.dart
+│   ├── connection_indicator.dart
+│   ├── electric_button.dart
+│   └── log_card.dart
+└── utils/
+    ├── constants.dart
+    └── animations.dart
+```
+
+### 2. Core Dependencies (pubspec.yaml)
+```yaml
+dependencies:
+  flutter:
+    sdk: flutter
+  sqflite: ^2.3.0
+  path: ^1.8.3
+  http: ^1.1.0
+  lottie: ^2.7.0
+  wifi_scan: ^4.0.0
+  connectivity_plus: ^5.0.1
+  shared_preferences: ^2.2.2
+
+dev_dependencies:
+  flutter_lints: ^3.0.0
+```
+
+### 3. Database Schema (SQLite)
+```dart
+class DatabaseService {
+  static const String dbName = 'light_controller.db';
+  static const int dbVersion = 1;
+  
+  static const String tableLogs = '''
+    CREATE TABLE logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      action TEXT NOT NULL,
+      duration INTEGER,
+      timestamp INTEGER NOT NULL,
+      status TEXT NOT NULL
+    )
+  ''';
+}
+```
+
+### 4. Network Service
+```dart
+class DeviceService {
+  static const String baseUrl = 'http://192.168.4.1'; // ESP32 AP default IP
+  static final HttpClient _client = HttpClient();
+  
+  // API endpoints matching your Arduino code
+  static const String endpointOn = '/on';
+  static const String endpointOff = '/off';
+  static const String endpointTimer = '/timer';
+  static const String endpointStatus = '/status';
+}
+```
+
+### 5. Main App Structure
+```dart
+// main.dart
+import 'package:flutter/material.dart';
+import 'package:light_controller/app.dart';
+
+void main() {
+  runApp(const LightControllerApp());
+}
+
+class LightControllerApp extends StatelessWidget {
+  const LightControllerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Light Controller',
+      theme: ThemeData(
+        primaryColor: const Color(0xFFF5F7FA),
+        colorScheme: const ColorScheme.light(
+          primary: Color(0xFFFFD740),
+          secondary: Color(0xFFFFC107),
+          background: Color(0xFFF5F7FA),
+        ),
+        fontFamily: 'Inter',
+      ),
+      home: const HomePage(),
+      debugShowCheckedModeBanner: false,
+    );
+  }
+}
+```
+
+### 6. Network Scanner Implementation
+```dart
+// services/network_scanner.dart
+class NetworkScanner {
+  static const String targetSSID = 'LightTimerESP';
+  
+  Future<bool> findAndConnectDevice() async {
+    try {
+      // Scan for WiFi networks
+      final networks = await WiFiScan.instance.getScannedResults();
+      
+      final targetNetwork = networks.firstWhere(
+        (network) => network.ssid == targetSSID,
+        orElse: () => null,
+      );
+      
+      if (targetNetwork != null) {
+        return await _connectToDevice();
+      }
+      return false;
+    } catch (e) {
+      print('Scan error: $e');
+      return false;
+    }
+  }
+  
+  Future<bool> _connectToDevice() async {
+    // Implementation for connecting to ESP32 AP
+    // This might require platform-specific code
+  }
+}
+```
+
+### 7. Neumorphic Design Components
+```dart
+// widgets/neumorphic_container.dart
+class NeumorphicContainer extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets padding;
+  
+  const NeumorphicContainer({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F7FA),
+        borderRadius: BorderRadius.circular(15),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0xFFA3B1C6),
+            offset: Offset(8, 8),
+            blurRadius: 15,
+          ),
+          BoxShadow(
+            color: Color(0xFFFFFFFF),
+            offset: Offset(-8, -8),
+            blurRadius: 15,
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+```
+
+### 8. Electric-Themed Button
+```dart
+// widgets/electric_button.dart
+class ElectricButton extends StatefulWidget {
+  final String text;
+  final VoidCallback onPressed;
+  final bool isActive;
+
+  const ElectricButton({
+    super.key,
+    required this.text,
+    required this.onPressed,
+    this.isActive = false,
+  });
+
+  @override
+  State<ElectricButton> createState() => _ElectricButtonState();
+}
+
+class _ElectricButtonState extends State<ElectricButton> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _isPressed = true),
+      onTapUp: (_) => setState(() => _isPressed = false),
+      onTapCancel: () => setState(() => _isPressed = false),
+      onTap: widget.onPressed,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF5F7FA),
+          borderRadius: BorderRadius.circular(15),
+          boxShadow: _isPressed
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1),
+                    offset: const Offset(2, 2),
+                    blurRadius: 5,
+                  ),
+                ]
+              : const [
+                  BoxShadow(
+                    color: Color(0xFFA3B1C6),
+                    offset: Offset(8, 8),
+                    blurRadius: 15,
+                  ),
+                  BoxShadow(
+                    color: Color(0xFFFFFFFF),
+                    offset: Offset(-8, -8),
+                    blurRadius: 15,
+                  ),
+                ],
+        ),
+        child: Text(
+          widget.text,
+          style: TextStyle(
+            color: widget.isActive 
+                ? const Color(0xFFFFD740)
+                : const Color(0xFF333333),
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
+
+### 9. Connection Status Indicator
+```dart
+// widgets/connection_indicator.dart
+class ConnectionIndicator extends StatelessWidget {
+  final bool isConnected;
+  
+  const ConnectionIndicator({super.key, required this.isConnected});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 12,
+      height: 12,
+      decoration: BoxDecoration(
+        color: isConnected ? Colors.green : Colors.red,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: isConnected ? Colors.green.withOpacity(0.5) : Colors.red.withOpacity(0.5),
+            blurRadius: 8,
+            spreadRadius: 2,
+          ),
+        ],
+      ),
+    );
+  }
+}
+```
+
+### 10. Home Page Implementation
+```dart
+// pages/home_page.dart
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  bool _isConnected = false;
+  bool _isLoading = false;
+
+  Future<void> _connectToDevice() async {
+    setState(() => _isLoading = true);
+    
+    final success = await NetworkScanner().findAndConnectDevice();
+    
+    setState(() {
+      _isConnected = success;
+      _isLoading = false;
+    });
+    
+    if (success) {
+      // Navigate to control page
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const ControlPage()),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F7FA),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            children: [
+              // Status bar with connection indicator
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  ConnectionIndicator(isConnected: _isConnected),
+                  const SizedBox(width: 8),
+                  Text(
+                    _isConnected ? 'Connected' : 'Disconnected',
+                    style: const TextStyle(
+                      color: Color(0xFF333333),
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
+              
+              const Spacer(),
+              
+              // Main content
+              NeumorphicContainer(
+                padding: const EdgeInsets.all(40),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Lottie.asset(
+                      'assets/animations/wifi-scan.json',
+                      width: 120,
+                      height: 120,
+                      animate: _isLoading,
+                    ),
+                    const SizedBox(height: 24),
+                    const Text(
+                      'Light Controller',
+                      style: TextStyle(
+                        color: Color(0xFF212121),
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      _isConnected 
+                          ? 'Connected to ESP32'
+                          : 'Tap to find and connect to your light controller',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xFF666666),
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+                    ElectricButton(
+                      text: _isLoading ? 'Searching...' : 'Connect Device',
+                      onPressed: _isLoading ? null : _connectToDevice,
+                      isActive: _isConnected,
+                    ),
+                  ],
+                ),
+              ),
+              
+              const Spacer(),
+              
+              // Navigation to logs
+              ElectricButton(
+                text: 'View Logs',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const LogsPage()),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
+
+### 11. Control Page
+```dart
+// pages/control_page.dart
+class ControlPage extends StatefulWidget {
+  const ControlPage({super.key});
+
+  @override
+  State<ControlPage> createState() => _ControlPageState();
+}
+
+class _ControlPageState extends State<ControlPage> {
+  bool _lightOn = false;
+  int _remainingTime = 0;
+  final TextEditingController _timerController = TextEditingController();
+
+  Future<void> _sendCommand(String endpoint, {int? duration}) async {
+    try {
+      final response = await DeviceService.sendCommand(
+        endpoint, 
+        duration: duration
+      );
+      
+      // Log the action
+      await DatabaseService().insertLog(
+        LogEntry(
+          action: endpoint,
+          duration: duration,
+          timestamp: DateTime.now().millisecondsSinceEpoch,
+          status: 'success',
+        ),
+      );
+      
+      _updateStatus();
+    } catch (e) {
+      // Log error
+      await DatabaseService().insertLog(
+        LogEntry(
+          action: endpoint,
+          duration: duration,
+          timestamp: DateTime.now().millisecondsSinceEpoch,
+          status: 'error: $e',
+        ),
+      );
+    }
+  }
+
+  Future<void> _updateStatus() async {
+    final status = await DeviceService.getStatus();
+    setState(() {
+      _lightOn = status['relayOn'] ?? false;
+      _remainingTime = status['remaining'] ?? 0;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F7FA),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            children: [
+              // Header with back button and status
+              Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back, color: Color(0xFF333333)),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                  const Spacer(),
+                  ConnectionIndicator(isConnected: true),
+                ],
+              ),
+              
+              const SizedBox(height: 32),
+              
+              // Light status with animation
+              NeumorphicContainer(
+                child: Column(
+                  children: [
+                    Lottie.asset(
+                      _lightOn 
+                          ? 'assets/animations/light-on.json'
+                          : 'assets/animations/light-off.json',
+                      width: 100,
+                      height: 100,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      _lightOn ? 'LIGHT IS ON' : 'LIGHT IS OFF',
+                      style: TextStyle(
+                        color: _lightOn 
+                            ? const Color(0xFFFFD740)
+                            : const Color(0xFF333333),
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (_remainingTime > 0) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        '${_remainingTime}s remaining',
+                        style: const TextStyle(
+                          color: Color(0xFFFFC107),
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              
+              const SizedBox(height: 32),
+              
+              // Control buttons
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  ElectricButton(
+                    text: 'ON',
+                    onPressed: () => _sendCommand('/on'),
+                    isActive: _lightOn,
+                  ),
+                  ElectricButton(
+                    text: 'OFF',
+                    onPressed: () => _sendCommand('/off'),
+                    isActive: !_lightOn,
+                  ),
+                ],
+              ),
+              
+              const SizedBox(height: 24),
+              
+              // Timer section
+              NeumorphicContainer(
+                child: Column(
+                  children: [
+                    const Text(
+                      'Set Timer',
+                      style: TextStyle(
+                        color: Color(0xFF212121),
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _timerController,
+                            decoration: const InputDecoration(
+                              hintText: 'Seconds',
+                              border: OutlineInputBorder(),
+                            ),
+                            keyboardType: TextInputType.number,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        ElectricButton(
+                          text: 'START',
+                          onPressed: () {
+                            final seconds = int.tryParse(_timerController.text);
+                            if (seconds != null && seconds > 0) {
+                              _sendCommand('/timer', duration: seconds);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
+
+### 12. Key Features to Implement
+
+1. **Auto-discovery**: Continuously scan for "LightTimerESP" network
+2. **Connection Management**: Handle connection states and reconnection
+3. **Real-time Updates**: Poll `/status` endpoint every second when connected
+4. **Error Handling**: Network timeouts, connection failures
+5. **Local Storage**: SQLite for action logs with timestamps
+6. **Neumorphic UI**: Consistent design language throughout
+
+### 13. Required Assets
+- Lottie animations for:
+  - WiFi scanning
+  - Light on/off states
+  - Loading indicators
+  - Connection success/failure
+
+This architecture provides a solid foundation for your Flutter app that seamlessly connects with your ESP32 light controller while maintaining the beautiful neumorphic design you specified!

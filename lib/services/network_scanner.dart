@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:wifi_scan/wifi_scan.dart';
 import 'package:wifi_iot/wifi_iot.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -210,20 +211,13 @@ class NetworkScanner {
   /// Check if WiFi is enabled
   Future<bool> isWiFiEnabled() async {
     try {
-      if (Platform.isAndroid) {
-        // Try to get SSID - if WiFi is disabled, this will throw an error or return null
-        try {
-          await WiFiForIoTPlugin.getSSID();
-          // If we can get SSID (even if null), WiFi adapter is likely enabled
-          return true;
-        } catch (e) {
-          // If we can't get SSID, WiFi might be disabled
-          return false;
-        }
-      }
-      return false;
+      // Use connectivity_plus which works broadly across devices/versions
+      final status = await Connectivity().checkConnectivity();
+      return status == ConnectivityResult.wifi ||
+          status == ConnectivityResult.ethernet;
     } catch (e) {
-      return false;
+      // If we can't determine, don't block the user – assume enabled
+      return true;
     }
   }
 
@@ -234,7 +228,7 @@ class NetworkScanner {
         final ssid = await WiFiForIoTPlugin.getSSID();
         final cleanSSID = ssid?.replaceAll('"', '');
         
-        Map<String, dynamic> info = {
+        final Map<String, dynamic> info = {
           'ssid': cleanSSID,
           'isConnectedToTarget': cleanSSID == targetSSID,
         };
@@ -253,9 +247,17 @@ class NetworkScanner {
 
         return info;
       }
-      return {'ssid': null, 'isConnectedToTarget': false};
+      return {
+        'ssid': null,
+        'isConnectedToTarget': false,
+      };
     } catch (e) {
-      return {'error': e.toString()};
+      // Always provide the expected keys so callers don't crash
+      return {
+        'ssid': null,
+        'isConnectedToTarget': false,
+        'error': e.toString(),
+      };
     }
   }
 }

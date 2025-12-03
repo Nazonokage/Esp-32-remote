@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:power_remote/pages/control_page.dart';
 import 'package:power_remote/pages/logs_page.dart';
 import 'package:power_remote/services/network_scanner.dart';
+import 'package:power_remote/services/device_service.dart';
 import 'package:power_remote/widgets/connection_indicator.dart';
 import 'package:power_remote/widgets/electric_button.dart';
 import 'package:power_remote/widgets/neumorphic_container.dart';
-import 'package:power_remote/widgets/connection_checklist.dart';
+import 'package:power_remote/pages/connection_guide_page.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 class HomePage extends StatefulWidget {
@@ -18,7 +19,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   bool _isConnected = false;
   String _connectionStatus = 'Disconnected';
-  bool _showChecklist = false;
+  bool _isConnecting = false;
 
   @override
   void initState() {
@@ -50,23 +51,48 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _connectToDevice() {
-    setState(() {
-      _showChecklist = true;
-    });
+  Future<void> _pushWithFade(Widget page) {
+    return Navigator.of(context).push(
+      PageRouteBuilder(
+        pageBuilder: (context, animation, secondaryAnimation) => page,
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          return FadeTransition(
+            opacity: animation,
+            child: child,
+          );
+        },
+        transitionDuration: const Duration(milliseconds: 250),
+      ),
+    );
   }
 
-  void _onConnectionComplete() {
+  Future<void> _connectToDevice() async {
+    if (_isConnecting) return;
     setState(() {
-      _isConnected = true;
-      _connectionStatus = 'Connected to LightTimerESP';
-      _showChecklist = false;
+      _isConnecting = true;
     });
-    // Navigate to control page
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const ControlPage()),
-    );
+
+    bool success = false;
+    try {
+      success = await DeviceService.checkConnection();
+    } catch (_) {
+      success = false;
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      _isConnected = success;
+      _connectionStatus =
+          success ? 'Connected to LightTimerESP' : 'Disconnected';
+      _isConnecting = false;
+    });
+
+    if (success) {
+      await _pushWithFade(const ControlPage());
+    } else {
+      await _pushWithFade(const ConnectionGuidePage());
+    }
   }
 
   void _showQRCode() {
@@ -161,109 +187,114 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            children: [
-              // Status bar with connection indicator
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  ConnectionIndicator(isConnected: _isConnected),
-                  const SizedBox(width: 8),
-                  Text(
-                    _connectionStatus,
-                    style: TextStyle(
-                      color: _isConnected
-                          ? const Color(0xFFFFD740)
-                          : const Color(0xFF333333),
-                      fontSize: 14,
-                    ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return Stack(
+              children: [
+                // Main scrollable content
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Status bar with connection indicator
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          ConnectionIndicator(isConnected: _isConnected),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              _connectionStatus,
+                              style: TextStyle(
+                                color: _isConnected
+                                    ? const Color(0xFFFFD740)
+                                    : const Color(0xFF333333),
+                                fontSize: 14,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 32),
+
+                      // Main content card
+                      NeumorphicContainer(
+                        padding: const EdgeInsets.all(32),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _isConnected ? Icons.wifi : Icons.wifi_off,
+                              size: 120,
+                              color: _isConnected
+                                  ? const Color(0xFFFFD740)
+                                  : const Color(0xFF666666),
+                            ),
+                            const SizedBox(height: 24),
+                            const Text(
+                              'Power Remote',
+                              style: TextStyle(
+                                color: Color(0xFF212121),
+                                fontSize: 24,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              _isConnected
+                                  ? 'Connected to ESP32'
+                                  : 'Tap to check and connect to your power controller',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Color(0xFF666666),
+                                fontSize: 16,
+                              ),
+                            ),
+                            const SizedBox(height: 32),
+                            ElectricButton(
+                              text: _isConnecting
+                                  ? 'Connecting...'
+                                  : _isConnected
+                                      ? 'Connected ✓'
+                                      : 'Connect Device',
+                              onPressed:
+                                  _isConnecting ? null : _connectToDevice,
+                              isActive: _isConnected && !_isConnecting,
+                            ),
+                            const SizedBox(height: 12),
+                            ElectricButton(
+                              text: 'Show QR Code',
+                              onPressed: _showQRCode,
+                              isActive: false,
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Extra space at bottom for the fixed button
+                      const SizedBox(height: 48),
+                    ],
                   ),
-                ],
-              ),
-
-              const Spacer(),
-
-              // Main content
-              NeumorphicContainer(
-                padding: const EdgeInsets.all(40),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _isConnected ? Icons.wifi : Icons.wifi_off,
-                      size: 120,
-                      color: _isConnected
-                          ? const Color(0xFFFFD740)
-                          : const Color(0xFF666666),
-                    ),
-                    const SizedBox(height: 24),
-                    const Text(
-                      'Power Remote',
-                      style: TextStyle(
-                        color: Color(0xFF212121),
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      _isConnected
-                          ? 'Connected to ESP32'
-                          : 'Tap to check and connect to your power controller',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Color(0xFF666666),
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                    ElectricButton(
-                      text: _isConnected ? 'Connected ✓' : 'Connect Device',
-                      onPressed: _isConnected ? null : _connectToDevice,
-                      isActive: _isConnected,
-                    ),
-                    const SizedBox(height: 12),
-                    ElectricButton(
-                      text: 'Show QR Code',
-                      onPressed: _showQRCode,
-                      isActive: false,
-                    ),
-                  ],
                 ),
-              ),
 
-              // Connection Checklist
-              if (_showChecklist) ...[
-                const SizedBox(height: 24),
-                ConnectionChecklist(
-                  onComplete: _onConnectionComplete,
-                  onStatusChange: (isAllPassed) {
-                    setState(() {
-                      if (isAllPassed) {
-                        _isConnected = true;
-                        _connectionStatus = 'Connected to LightTimerESP';
-                      }
-                    });
-                  },
+                // Bottom button - positioned at the bottom
+                Positioned(
+                  bottom: 24,
+                  left: 24,
+                  right: 24,
+                  child: ElectricButton(
+                    text: 'View Logs',
+                    onPressed: () {
+                      _pushWithFade(const LogsPage());
+                    },
+                  ),
                 ),
               ],
-
-              const Spacer(),
-
-              // Navigation to logs
-              ElectricButton(
-                text: 'View Logs',
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const LogsPage()),
-                  );
-                },
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

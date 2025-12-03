@@ -1,0 +1,323 @@
+Perfect! Crystal clear now. Let me create a comprehensive project plan for you:
+
+---
+
+# 🎯 **ESP32 Light Timer Flutter App - Project Plan**
+
+## **📋 Project Overview**
+A Flutter Android app with neumorphic design to control an ESP32-based light timer via WiFi API, featuring SQLite logging, customizable themes, and smart connection management.
+
+---
+
+## **🎨 Design Philosophy**
+
+### **Theme Colors (Neumorphic Light Mode)**
+I suggest these theme presets + custom color picker:
+
+1. **☀️ Sunset Yellow** (Default)
+   - Primary: `#FFB300` (Amber)
+   - Background: `#F5F5F5` (Off-white)
+   - Shadow Dark: `#D1D1D1`
+   - Shadow Light: `#FFFFFF`
+
+2. **🌊 Ocean Blue**
+   - Primary: `#0288D1` (Light Blue)
+   - Background: `#F0F4F8`
+
+3. **🌿 Forest Green**
+   - Primary: `#43A047` (Green)
+   - Background: `#F1F8F4`
+
+4. **🌸 Rose Pink**
+   - Primary: `#E91E63` (Pink)
+   - Background: `#FFF0F5`
+
+5. **🎨 Custom** - Color picker for any hex color
+
+---
+
+## **📱 App Structure & Screens**
+
+### **Screen 1: Connection Check Screen** (Entry Point)
+**Purpose:** Verify ESP32 connectivity before accessing controls
+
+**Layout:**
+```
+┌─────────────────────────────┐
+│   ESP32 Light Timer 💡      │
+│                             │
+│  Connection Checklist:      │
+│                             │
+│  [✓] WiFi Enabled          │
+│  [✓] Connected to Network  │
+│  [✓] SSID: LightTimerESP   │
+│  [●] ESP32 Responding      │ <- Green/Red dot
+│                             │
+│  [ Continue to Controls ]   │ <- Only enabled when all ✓
+│                             │
+│  Or tap here to open       │
+│  WiFi Settings →           │
+└─────────────────────────────┘
+```
+
+**Features:**
+- Real-time status checks (refresh every 2 seconds)
+- Green dot (●) = all connected, Red dot (●) = issues
+- Guide button to phone WiFi settings if checks fail
+- Auto-navigate to main screen when connected
+
+---
+
+### **Screen 2: Main Control Screen**
+**Purpose:** Control light and set timers
+
+**Layout (Neumorphic Cards):**
+```
+┌─────────────────────────────┐
+│ ⚙️ Settings    📊 Logs     │ <- Top bar
+│                             │
+│  ┌─────────────────────┐   │
+│  │   Light Status      │   │ <- Neumorphic card
+│  │                     │   │
+│  │   ● ON / OFF        │   │
+│  │   Remaining: 45s    │   │
+│  └─────────────────────┘   │
+│                             │
+│  ┌─────────────────────┐   │
+│  │  Manual Controls    │   │
+│  │                     │   │
+│  │  [ ON ]  [ OFF ]    │   │ <- Neumorphic buttons
+│  └─────────────────────┘   │
+│                             │
+│  ┌─────────────────────┐   │
+│  │  Quick Timers       │   │
+│  │                     │   │
+│  │ [30s] [1m] [5m]     │   │
+│  │ [10m] [30m] [1h]    │   │
+│  └─────────────────────┘   │
+│                             │
+│  ┌─────────────────────┐   │
+│  │  Custom Timer       │   │
+│  │                     │   │
+│  │  Mode: [Seconds ▼]  │   │ <- Toggle dropdown  (secs, mins , hrs)
+│  │                     │   │
+│  │  If Seconds:        │   │
+│  │  [___] seconds      │   │
+│  │                     │   │
+│  │  If Schedule Time:  │   │
+│  │  Turn OFF at:       │   │
+│  │  [10:30 PM] 🕐      │   │ <- Time picker
+│  │                     │   │
+│  │  [ Start Timer ]    │   │
+│  └─────────────────────┘   │
+└─────────────────────────────┘
+```
+
+**Features:**
+- Real-time status updates (1 second polling)
+- Neumorphic pressed/unpressed states for buttons
+- Auto-calculate seconds from scheduled time
+- Connection status indicator in top bar
+
+---
+
+### **Screen 3: Settings Screen**
+**Purpose:** Configure app preferences
+
+**Layout:**
+```
+┌─────────────────────────────┐
+│ ← Settings                  │
+│                             │
+│  Theme Color                │
+│  ┌─────────────────────┐   │
+│  │ [●][●][●][●][🎨]    │   │ <- Preset + picker
+│  └─────────────────────┘   │
+│                             │
+│  Default Timer Presets      │
+│  ┌─────────────────────┐   │
+│  │ Preset 1: [30] sec  │   │
+│  │ Preset 2: [60] sec  │   │
+│  │ Preset 3: [300] sec │   │
+│  │ ... (6 presets)     │   │
+│  └─────────────────────┘   │
+│                             │
+│  API Configuration          │
+│  ┌─────────────────────┐   │
+│  │ Testing Mode:       │   │
+│  │ [x] Use Test Server │   │ <- Checkbox
+│  │                     │   │
+│  │ Test: 192.168.1.35  │   │
+│  │ ESP32: 192.168.4.1  │   │
+│  └─────────────────────┘   │
+│                             │
+│  Notifications              │
+│  [x] Timer Complete Alert   │
+│                             │
+│  [ Clear All Logs ]         │
+└─────────────────────────────┘
+```
+
+---
+
+### **Screen 4: Logs Screen**
+**Purpose:** View history of light controls
+
+**Layout:**
+```
+┌─────────────────────────────┐
+│ ← Activity Logs             │
+│                             │
+│  [All] [ON] [OFF] [Timer]  │ <- Filter tabs
+│                             │
+│  📅 Today - Dec 2, 2025     │
+│  ┌─────────────────────┐   │
+│  │ 10:45 PM  [ON]      │   │
+│  │ Timer: 30s          │   │
+│  └─────────────────────┘   │
+│  ┌─────────────────────┐   │
+│  │ 10:44 PM  [OFF]     │   │
+│  └─────────────────────┘   │
+│                             │
+│  📅 Yesterday               │
+│  ┌─────────────────────┐   │
+│  │ 08:30 PM  [ON]      │   │
+│  │ Scheduled OFF       │   │
+│  └─────────────────────┘   │
+│                             │
+│  ... (scrollable)           │
+└─────────────────────────────┘
+```
+
+---
+
+## **🗄️ SQLite Database Schema**
+
+### **Table 1: `logs`**
+```sql
+CREATE TABLE logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  timestamp INTEGER NOT NULL,  -- Unix timestamp
+  action TEXT NOT NULL,         -- 'ON', 'OFF', 'TIMER_START', 'TIMER_END'
+  duration_seconds INTEGER,     -- NULL for manual ON/OFF
+  scheduled_time TEXT,          -- NULL if not scheduled
+  notes TEXT
+);
+```
+
+### **Table 2: `settings`**
+```sql
+CREATE TABLE settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+-- Example entries:
+-- ('theme_color', '#FFB300')
+-- ('preset_1', '30')
+-- ('preset_2', '60')
+-- ('use_test_server', 'true')
+-- ('notifications_enabled', 'true')
+```
+
+---
+
+## **🔧 Technical Implementation Plan**
+
+### **Phase 1: Project Setup** ✅
+1. Create Flutter project
+2. Add dependencies:
+   ```yaml
+   dependencies:
+     flutter:
+       sdk: flutter
+     sqflite: ^2.3.0
+     path: ^1.8.3
+     http: ^1.1.0
+     shared_preferences: ^2.2.2
+     permission_handler: ^11.0.1
+     connectivity_plus: ^5.0.2
+     flutter_local_notifications: ^16.3.0
+     wifi_info_flutter: ^2.0.0  # For SSID check
+     flutter_colorpicker: ^1.0.3
+     intl: ^0.18.1  # Date formatting
+   ```
+
+### **Phase 2: Core Architecture** 🏗️
+```
+lib/
+├── main.dart
+├── models/
+│   ├── log_entry.dart
+│   └── app_settings.dart
+├── services/
+│   ├── esp32_api_service.dart      # HTTP requests
+│   ├── database_service.dart       # SQLite operations
+│   ├── settings_service.dart       # SharedPreferences
+│   ├── connection_service.dart     # WiFi checks
+│   └── notification_service.dart   # Local notifications
+├── screens/
+│   ├── connection_check_screen.dart
+│   ├── main_control_screen.dart
+│   ├── settings_screen.dart
+│   └── logs_screen.dart
+├── widgets/
+│   ├── neumorphic_button.dart
+│   ├── neumorphic_card.dart
+│   ├── status_indicator.dart
+│   └── timer_preset_button.dart
+└── utils/
+    ├── constants.dart              # API URLs
+    └── theme_data.dart             # Neumorphic themes
+```
+
+### **Phase 3: API Service** 🌐
+```dart
+// constants.dart
+class ApiConstants {
+  static const String TEST_SERVER = 'http://192.168.1.35:80';
+  static const String ESP32_SERVER = 'http://192.168.4.1';
+  static const String ESP32_SSID = 'LightTimerESP';
+  
+  // Switch between test/production
+  static String get baseUrl => USE_TEST_SERVER ? TEST_SERVER : ESP32_SERVER;
+  static bool USE_TEST_SERVER = true; // Toggle this!
+}
+```
+
+**Endpoints:**
+- `GET /status` → Check relay state
+- `GET /on` → Turn on
+- `GET /off` → Turn off
+- `GET /timer?sec=X` → Start timer
+
+### **Phase 4: Connection Check Logic** 🔍
+```dart
+class ConnectionChecker {
+  Future<ConnectionStatus> checkConnection() async {
+    // 1. Check WiFi enabled
+    // 2. Get current SSID
+    // 3. Compare with 'LightTimerESP' (only if USE_TEST_SERVER = false)
+    // 4. Ping /status endpoint
+    // Return: all_green / needs_wifi / wrong_ssid / no_response
+  }
+}
+```
+
+### **Phase 5: Timer Calculation** ⏰
+```dart
+int calculateSecondsFromScheduledTime(TimeOfDay scheduledTime) {
+  final now = DateTime.now();
+  var scheduled = DateTime(
+    now.year, now.month, now.day,
+    scheduledTime.hour, scheduledTime.minute
+  );
+  
+  // If time already passed today, schedule for tomorrow
+  if (scheduled.isBefore(now)) {
+    scheduled = scheduled.add(Duration(days: 1));
+  }
+  
+  return scheduled.difference(now).inSeconds;
+}
+```

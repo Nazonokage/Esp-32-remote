@@ -1,128 +1,195 @@
-# Power Remote
+# ⚡ Power Remote
 
-Power Remote is a Flutter application for controlling an ESP32‑based power controller
-(for example, a light timer) over Wi‑Fi. It helps you:
-
-- Connect your phone to the ESP32 access‑point network.
-- Turn the relay ON/OFF remotely.
-- Start timers (quick presets or custom) to automatically turn the relay off.
-- View a history of all actions and errors in a local log.
-
-The companion firmware for the ESP32 lives in `esp32code.ino`.
+> A Flutter app for controlling an ESP32-based relay over Wi-Fi — turn lights on/off, set timers, and track activity from your phone.
 
 ---
 
-## Features
+## What it does
 
-- **Connection flow**
-  - From the home screen, **Connect Device** attempts to reach the ESP32 using `DeviceService.checkConnection`.
-  - On **success**, the app opens the **Control** page.
-  - On **failure**, the app opens a **Connection Guide** page with step‑by‑step instructions and a retry button.
-  - Connection state is also reflected in a small status indicator and text label.
+Connect your phone to the ESP32's Wi-Fi access point and get a clean control interface for your relay. No internet required — everything runs locally over the ESP32's own hotspot.
 
-- **Control page (`ControlPage`)**
-  - Toggle the relay **ON/OFF** via HTTP endpoints (`/on`, `/off`).
-  - **Quick timers** (e.g. 30s, 1m, 5m, 10m, 30m, 1h) using the `/timer?sec=X` API.
-  - **Custom timer** in seconds, minutes, hours, or a scheduled time (next occurrence of a chosen clock time).
-  - Live status polling: regularly fetches `/status` from the ESP32 to show whether the relay is on and how many seconds remain.
-
-- **Connection guide (`ConnectionGuidePage`)**
-  - Simple checklist for enabling Wi‑Fi, connecting to the ESP32 SSID (`LightTimerESP`), returning to the app, and retrying.
-  - Retry button calls `DeviceService.checkConnection` again and, on success, navigates directly to `ControlPage`.
-
-- **Activity logs (`LogsPage`)**
-  - Every successful or failed command (`/on`, `/off`, `/timer`) is stored locally via `sqflite`.
-  - Logs include: action, optional duration, timestamp, and status text.
-  - Logs are shown in reverse chronological order with clear success/error icons.
-
-- **Settings (`SettingsPage`)**
-  - Toggle between **test server** and **ESP32** base URLs (managed by `SettingsService`).
-  - Enable/disable notification flags (hook point for timer‑complete alerts).
-  - Button to **clear all logs** from the local database.
-
-- **Neumorphic UI**
-  - Custom `NeumorphicContainer`, `ElectricButton`, and `ConnectionIndicator` widgets give the app a soft, modern look.
+| Feature | Details |
+|---|---|
+| 🔌 Relay control | Turn ON / OFF instantly via HTTP |
+| ⏱️ Timer presets | 30s · 1m · 5m · 10m · 30m · 1h |
+| 🕐 Custom timer | Set seconds, minutes, hours — or a specific clock time |
+| 📡 Live polling | Syncs relay state + remaining time every second |
+| 📋 Activity log | Every command saved locally with timestamp + status |
+| ⚙️ Settings | Switch between test server and ESP32, clear logs |
 
 ---
 
-## Architecture Overview
+## How it works
 
-- **Entry point**: `lib/main.dart` bootstraps `PowerRemoteApp` and sets the theme, then loads `HomePage`.
-- **Pages**
-  - `HomePage` – status + primary actions (`Connect Device`, `Show QR Code`, `View Logs`).
-  - `ControlPage` – main remote control UI.
-  - `LogsPage` – local action history.
-  - `SettingsPage` – configuration and maintenance.
-  - `ConnectionGuidePage` – fallback guide when the device is unreachable.
-- **Services**
-  - `DeviceService` – HTTP client for `/status`, `/on`, `/off`, `/timer` and basic connectivity checks.
-  - `NetworkScanner` – Android‑focused helpers for scanning Wi‑Fi, connecting to `LightTimerESP`, and checking current SSID.
-  - `SettingsService` – reads/writes base URLs and flags using `shared_preferences`.
-  - `DatabaseService` – `sqflite` wrapper for the `logs` table.
-- **Model**
-  - `LogEntry` (`log_model.dart`) – typed representation of each log row.
+```
+Open App → Connect to ESP32 AP → Control relay → Commands logged to SQLite
+```
+
+```mermaid
+flowchart TD
+  A[Open Power Remote] --> B[HomePage]
+  B --> C{Device reachable?}
+  C -- Yes --> D[ControlPage]
+  C -- No --> E[ConnectionGuidePage]
+  D --> F[ON / OFF / Timer]
+  F --> G[HTTP → ESP32]
+  F --> H[Log → SQLite]
+  D --> I[Poll /status every 1s]
+  E --> J[Retry] --> C
+```
+
+---
+
+## App screens
+
+### Home
+Tap **Connect Device** — the app hits `/status` on the ESP32. If reachable, you go straight to Control. If not, you get a step-by-step connection guide.
+
+### Control
+Your main panel. Shows live relay state, remaining countdown, and all your timer options.
+
+### Connection Guide
+Walks you through: enable Wi-Fi → connect to `LightTimerESP` → return to app → retry.
+
+### Logs
+Full history of every command sent — action, duration, timestamp, success or error.
+
+### Settings
+- Swap base URL between test server and live ESP32
+- Clear all stored logs
+
+---
+
+## Project structure
+
+```
+power_remote/
+├── esp32code.ino              # ESP32 firmware (flash this first)
+├── pubspec.yaml
+└── lib/
+    ├── main.dart              # App entry point
+    ├── models/
+    │   └── log_model.dart     # LogEntry (SQLite row)
+    ├── pages/
+    │   ├── home_page.dart           # Connect + QR code
+    │   ├── control_page.dart        # Relay control + status polling
+    │   ├── logs_page.dart           # Activity history
+    │   ├── settings_page.dart       # URL + preferences + clear logs
+    │   └── connection_guide_page.dart
+    ├── services/
+    │   ├── device_service.dart      # HTTP: /status /on /off /timer
+    │   ├── network_scanner.dart     # Android Wi-Fi scan + connect
+    │   ├── settings_service.dart    # shared_preferences wrapper
+    │   └── database_service.dart   # sqflite wrapper
+    └── widgets/
+        ├── electric_button.dart
+        ├── neumorphic_container.dart
+        └── connection_indicator.dart
+```
+
+---
+
+## ESP32 endpoints
+
+The companion firmware (`esp32code.ino`) runs a Wi-Fi access point and HTTP server.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /` | Web UI with live JS countdown |
+| `GET /on` | Relay ON (redirects to `/`) |
+| `GET /off` | Relay OFF (redirects to `/`) |
+| `GET /timer?sec=N` | Relay ON for N seconds |
+| `GET /status` | Returns `{ relayOn: bool, remaining: int }` |
+
+```mermaid
+flowchart TD
+  R[HTTP Request] --> S{Route}
+  S -->|/on| A[relayOn=true · timerEnd=0 · HIGH]
+  S -->|/off| B[relayOn=false · timerEnd=0 · LOW]
+  S -->|/timer?sec=N| C[relayOn=true · timerEnd=millis+N·1000 · HIGH]
+  S -->|/status| D[Return JSON]
+  A & B & C --> E[Redirect 303 → /]
+```
+
+---
+
+## Data flow
+
+### Connection check
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant H as HomePage
+  participant D as DeviceService
+  participant E as ESP32
+
+  U->>H: Tap "Connect Device"
+  H->>D: checkConnection()
+  D->>E: GET /status
+  E-->>D: { relayOn, remaining }
+  D-->>H: true
+  H-->>U: Navigate to ControlPage
+```
+
+### Sending a command
+
+```mermaid
+flowchart TD
+  A[Tap ON / OFF / Timer] --> B[DeviceService.sendCommand]
+  B --> C[GET /on or /off or /timer?sec=N]
+  C -->|303 success| D[insertLog → SQLite]
+  C -->|error| E[insertLog with error]
+  D & E --> F[Refresh /status]
+```
+
+---
+
+## Getting started
+
+### 1 — Flash the ESP32
+
+Open `esp32code.ino` in the Arduino IDE and flash it. Make sure these match:
+
+```
+SSID:     LightTimerESP
+Password: 12345678
+```
+
+### 2 — Install Flutter dependencies
+
+```bash
+flutter pub get
+```
+
+### 3 — Run on device
+
+```bash
+flutter run
+```
+
+> **Android is recommended** — Wi-Fi scan and auto-connect features use Android-specific APIs.
 
 ---
 
 ## Requirements
 
-- **Flutter SDK**: `>=3.9.2`
-- **Dart SDK**: compatible with the SDK constraint in `pubspec.yaml`
-- Target platforms: Android (main focus for Wi‑Fi control), plus standard Flutter desktop/web targets if desired.
+- **Flutter SDK** `>=3.9.2`
+- **Android** (for full Wi-Fi scan/connect support)
 
-Key dependencies (see `pubspec.yaml` for full list):
+**Key packages**
 
-- Networking: `http`, `connectivity_plus`
-- Wi‑Fi / permissions: `wifi_scan`, `wifi_iot`, `permission_handler`
-- Storage: `sqflite`, `path`, `shared_preferences`
-- UI: `qr_flutter`, `lottie`, `app_settings`
-
----
-
-## Running the App
-
-1. **Install dependencies**
-
-   ```bash
-   flutter pub get
-   ```
-
-2. **Flash / configure the ESP32**
-
-   - Flash the firmware from `esp32code.ino` (or your own compatible sketch).
-   - Ensure the device exposes an access‑point with:
-     - SSID: `LightTimerESP`
-     - Password: `12345678`
-   - The ESP32 should expose HTTP endpoints:
-     - `GET /status` – returns JSON `{ relayOn, remaining }`
-     - `GET /on`, `GET /off`
-     - `GET /timer?sec=<seconds>`
-
-3. **Run on a device**
-
-   ```bash
-   flutter run
-   ```
-
-   For best results, use a **physical Android device**, since Wi‑Fi APIs like `wifi_iot` and `wifi_scan` require real hardware.
+| Category | Package |
+|---|---|
+| HTTP | `http`, `connectivity_plus` |
+| Wi-Fi | `wifi_scan`, `wifi_iot`, `permission_handler` |
+| Storage | `sqflite`, `path`, `shared_preferences` |
+| UI | `qr_flutter`, `lottie`, `app_settings` |
 
 ---
 
-## Typical User Flow
+## Notes
 
-1. Open **Power Remote** → Home shows current connection status.
-2. Tap **Connect Device**.
-   - If the phone can reach the ESP32 (`DeviceService.checkConnection` succeeds), the app opens **Control**.
-   - If not, it opens **Connection Guide**, which walks the user through Wi‑Fi setup and offers a **Retry Connection** button.
-3. On **Control**, use ON/OFF, quick timers, or custom timers to control the relay.
-4. Open **Logs** to see a history of all operations and any errors.
-5. Use **Settings** to switch between test/ESP32 servers and clear logs.
-
----
-
-## Development Notes
-
-- Linting is configured via `analysis_options.yaml` using `flutter_lints`.
-- Logs are stored locally only; there is no remote analytics.
-- The app currently focuses on a single ESP32 device; extending to multiple devices would mostly involve extending `SettingsService` and the connection UI.
-
+- All logs are stored **locally only** — no remote analytics.
+- The app targets a **single ESP32** device. Multi-device support can be added via `SettingsService` + extended connection UI.
+- Connection is verified by reaching the `/status` endpoint — no ping, no assumptions.
